@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LLM Playground · Dhairya Dev Singh</title>
+<style>
+/* WHAT THIS DOES: Define the shared palette and typography. */
+:root {
+  color-scheme:dark;
+  --bg:#0b0f0e; --panel:#121715; --field:#0c100f; --edge:#2b332f;
+  --ink:#f3f4ef; --dim:#a1ada7; --gold:#ffb675; --green:#75e9ae;
+  --mono:ui-monospace,Menlo,Consolas,monospace;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Helvetica Neue",Arial,sans-serif}
+h1,h2,p,pre {margin:0}
+h1 {font-size:21px;letter-spacing:-.8px}
+h2 {font-size:16px;letter-spacing:-.35px}
+small,.muted,summary {color:var(--dim);font-size:12px}
+small {display:block;margin-top:5px;line-height:1.45}
+.row,header,h2,.pair {display:flex;align-items:center;gap:10px}
+.pair {justify-content:space-between}
+svg {width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+h2 svg,.gold,a {color:var(--gold)}
+button,select,input,textarea {font:inherit;color:inherit;max-width:100%;min-width:0}
+button,select,summary,input[type=checkbox],input[type=range] {cursor:pointer}
+button,select,input:not([type=range],[type=checkbox]) {border:1px solid var(--edge);border-radius:8px;background:var(--field);padding:9px 11px}
+button {font-weight:500;background:#1a211e}
+button:hover,select:hover {border-color:var(--gold);color:var(--gold)}
+:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+:disabled {opacity:.55;cursor:not-allowed}
+[hidden] {display:none!important}
+.plain {padding:3px 0;border:0;background:none;color:var(--dim);font-size:12px}
+header {height:72px;border-bottom:1px solid var(--edge);padding:0 25px;gap:20px}
+.logo {color:var(--gold);width:34px;height:34px;stroke-width:2}
+#model {width:min(29vw,330px);font:13px var(--mono);padding:11px}
+.live {margin-left:auto;font-size:12px;color:var(--green);white-space:nowrap}
+.live b {font: bold 11px var(--mono);letter-spacing:1px}
+.live:before {content:"";display:inline-block;width:7px;height:7px;background:currentColor;box-shadow:0 0 10px #75e9ae77;border-radius:50%;margin-right:7px}
+main {display:grid;grid-template-columns:280px minmax(0,1fr) 340px;height:calc(100dvh - 72px)}
+aside {overflow:auto;padding:21px 19px;background:var(--panel);scrollbar-width:thin}
+#settings {border-right:1px solid var(--edge)}
+#insights {border-left:1px solid var(--edge)}
+/* WHAT THIS DOES: Keep the model settings easy to scan and operate. */
+.group {border-top:1px solid var(--edge);margin-top:19px;padding-top:18px}
+.field {margin-top:17px}
+input[type=password],input[type=text] {width:100%;font:13px var(--mono);margin:7px 0}
+input[type=number],output {width:65px;text-align:center;color:var(--gold);font:13px var(--mono)}
+output {padding:7px;border:1px solid var(--edge);background:var(--field);border-radius:7px}
+input[type=range] {width:100%;margin:13px 0 2px;accent-color:var(--gold);height:5px}
+input[type=checkbox] {accent-color:var(--gold);margin:0}
+.switch {appearance:none;width:34px;height:20px;border-radius:15px;background:#39423e;padding:3px}
+.switch:before {content:"";display:block;width:14px;height:14px;border-radius:50%;background:#ebeeeb;transition:transform .18s}
+.switch:checked {background:var(--gold)}
+.switch:checked:before {transform:translateX(14px);background:#17120c}
+#reset {justify-content:center;width:100%;margin-top:23px}
+#models {overflow-wrap:anywhere}
+/* WHAT THIS DOES: Place the conversation over a faint instrument grid. */
+#workspace {display:flex;flex-direction:column;min-height:0;min-width:0;background:radial-gradient(#ffffff0b .8px,transparent 1px) center / 19px 19px}
+#thread {overflow:auto;flex:1;padding:22px;scrollbar-width:thin;overflow-wrap:anywhere}
+#intro {text-align:center;min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center}
+#wave {width:min(100%,520px);height:auto;stroke:var(--gold);stroke-width:1;opacity:.95;background:radial-gradient(ellipse closest-side,#ff9e4820,transparent)}
+#intro h2 {margin:10px 0 6px;font-size:clamp(24px,2.25vw,38px);letter-spacing:-1px}
+#intro p {color:var(--dim);max-width:360px;font-size:14px}
+#composer {margin:0 21px 20px;border:1px solid #47504b;border-radius:15px;background:var(--panel);box-shadow:0 12px 32px #0003;overflow:auto;max-height:55%}
+#composer:focus-within {border-color:var(--gold)}
+#composer>.pair {padding:12px 16px}
+.eyebrow {font:11px var(--mono);letter-spacing:1.4px;color:var(--gold)}
+textarea {width:100%;display:block;border:0;background:none;padding:0 16px;resize:vertical;font:13px/1.6 var(--mono);height:150px;min-height:78px}
+textarea:focus {outline:none}
+#send {background:var(--gold);padding:10px 18px;color:#20160e;border:0;font-weight:600}
+#send:hover {filter:brightness(1.1)}
+#send.busy {background:#ff9683}
+kbd {font:11px var(--mono);border:1px solid var(--edge);border-radius:4px;padding:3px 5px}
+#request {margin:0 23px 10px;max-height:23%;overflow:auto}
+#notice {margin:0 22px 10px;color:var(--gold)}
+.user {margin:0 0 23px auto;width:fit-content;max-width:90%;white-space:pre-wrap;background:#30251c;border:1px solid #57402c;border-radius:14px 14px 3px 14px;padding:12px 16px}
+.reply {margin-bottom:26px;line-height:1.7}
+.reply p {margin:7px 0}
+.reply h2 {display:block}
+.reply header {padding:0;border:0;height:auto}
+.meta,.status {font:11px/1.6 var(--mono);color:var(--dim)}
+.thinking {white-space:pre-wrap;color:var(--dim);font-size:13px;max-height:200px;overflow:auto}
+pre,code {background:var(--field);font:13px/1.6 var(--mono);border-radius:6px}
+pre {padding:13px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+code {color:var(--gold);padding:2px 4px}
+.source {display:block;padding:8px 10px;margin:6px 0;background:var(--panel);border:1px solid var(--edge);border-radius:8px;text-decoration:none}
+/* WHAT THIS DOES: Group evidence, timings and token counts. */
+#shot,.badge {display:inline-block;border-radius:6px;background:#38291e;color:var(--gold);padding:5px 8px;font:600 11px var(--mono)}
+#shot {margin:17px 0 11px;letter-spacing:.6px}
+#chips {display:flex;flex-wrap:wrap;gap:6px}
+.chip {border:1px solid #343d38;color:var(--dim);padding:4px 7px;border-radius:6px;font-size:12px}
+.chip.active {border-color:#785538;color:var(--gold);background:#32261c}
+#why {margin-top:13px}
+#rules {padding:0;margin:7px 0;list-style:none;font-size:12px;overflow-wrap:anywhere;color:#909b95}
+#rules li {padding:3px 0}
+#rules .yes {color:var(--gold)}
+dl {margin:13px 0 0}
+dl div {display:flex;justify-content:space-between;align-items:center;padding:7px 0;color:#bdc7c1;font-size:13px}
+dd {margin:0;color:var(--ink);font:13px var(--mono)}
+#balance {border-top:1px dashed var(--edge);margin-top:8px;padding-top:14px}
+dialog {width:min(690px,94vw);border:1px solid var(--edge);background:var(--panel);color:var(--ink);border-radius:16px;padding:22px}
+dialog::backdrop {background:#000a;backdrop-filter:blur(5px)}
+dialog pre {max-height:30vh}
+dialog .pair {margin-bottom:8px}
+/* WHAT THIS DOES: Stack the workspace on narrow screens. */
+@media(max-width:1099px){
+  header {height:auto;flex-wrap:wrap;padding:14px;gap:12px}
+  main {display:flex;flex-direction:column;height:auto}
+  #workspace {order:-1;height:clamp(580px,80dvh,840px)}
+  aside {border-top:1px solid var(--edge);padding:22px max(18px,5vw)}
+  #settings {border-right:0}
+  #insights {border-left:0}
+  #wave {max-height:150px}
+}
+@media(max-width:700px){
+  header {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  #model {width:100%;grid-row:2}
+  #view {grid-row:2;justify-content:center}
+  h1 {font-size:18px}
+  .logo {width:26px}
+  #composer {margin:0 10px 12px}
+  #thread {padding:14px}
+  #intro p {font-size:13px;max-width:285px}
+  textarea {font-size:12px;height:164px}
+  .live {font-size:11px}
+}
+@media(max-width:370px){
+  header {padding:10px;gap:8px}
+  header .row {gap:5px}
+  h1 {font-size:16px}
+  .live {font-size:10px}
+}
+</style>
+</head>
+<body>
+<!-- WHAT THIS DOES: Offer one model picker and a preview of the exact API call. -->
+<header>
+  <div class="row"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 13v6m5-11v16m5-21v26m6-21v16m5-19v22m5-15v8"/></svg><h1>LLM Playground</h1></div>
+  <select id="model" aria-label="Model"></select>
+  <span class="live"><b>LIVE</b> real API calls</span>
+  <button id="view" class="row"><svg viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>View code</button>
+</header>
+<main>
+<!-- WHAT THIS DOES: Collect the key and adjust the next generation. -->
+<aside id="settings">
+  <h2><svg viewBox="0 0 24 24"><path d="M2 6h5m5 0h10M2 17h10m5 0h5"/><circle cx="9.5" cy="6" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>Parameters</h2>
+  <div class="field">
+    <div class="pair"><label for="key">Groq API key</label><button id="clear" class="plain">Clear key</button></div>
+    <input type="password" id="key" autocomplete="off" placeholder="gsk_..." spellcheck="false">
+    <label class="row muted"><input type="checkbox" id="remember">Remember key in this tab</label>
+    <small id="models" role="status"></small>
+  </div>
+  <div class="group">
+    <div class="pair"><label for="temp">Temperature</label><input id="number" type="number" min="0" max="2" step=".05" value="0.7" aria-label="Temperature value"></div>
+    <input id="temp" type="range" min="0" max="2" step=".05" value="0.7">
+    <div class="pair muted"><span>0 · Precise</span><span>2 · Creative</span></div>
+    <div class="field pair"><label for="max">Max tokens</label><output id="budget" for="max">300</output></div>
+    <input id="max" type="range" min="50" max="1000" step="50" value="300">
+    <small>On reasoning models, this includes thinking tokens.</small>
+    <div class="field"><label for="stops">Stop sequences</label>
+    <input id="stops" type="text" placeholder="e.g. END, ###"><small>Up to four, separated by commas.</small></div>
+  </div>
+  <div class="group">
+    <label class="pair">Web search<input id="web" type="checkbox" class="switch" role="switch"></label>
+    <small id="webNote"></small>
+    <label class="pair field">Reasoning<input id="reason" type="checkbox" class="switch" role="switch"></label>
+    <small id="reasonNote"></small>
+  </div>
+  <button class="row" id="reset"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset conversation</button>
+</aside>
+<!-- WHAT THIS DOES: Show replies, the last request and a two-example sentiment exercise. -->
+<section id="workspace" aria-label="Chat">
+  <div id="thread">
+    <div id="intro">
+      <svg id="wave" viewBox="0 0 500 162" aria-hidden="true"></svg>
+      <h2>Start a conversation</h2>
+      <p>Enter your Groq API key, then try the sentiment prompt below or write your own.</p>
+    </div>
+    <div id="chat"></div>
+  </div>
+  <details id="request" hidden><summary>Request sent</summary><pre id="json"></pre></details>
+  <div id="notice" role="alert" hidden></div>
+  <div id="composer">
+    <div class="pair"><label class="eyebrow" for="prompt">USER PROMPT</label><button class="plain" id="example">Load example</button></div>
+    <textarea id="prompt" placeholder="Write a prompt…" spellcheck="false">Classify the sentiment. Reply with one word.
+Input: The headphones sound amazing.
+Output: Positive
+Input: The battery died in an hour.
+Output: Negative
+Input: I would buy this again.
+Output:</textarea>
+    <div class="pair"><span class="muted" id="hint"><kbd>⌘ / Ctrl</kbd> + <kbd>Enter</kbd></span>
+    <button class="row" id="send">Submit <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></div>
+  </div>
+</section>
+<!-- WHAT THIS DOES: Explain the prompt and display measurements from the last run. -->
+<aside id="insights">
+  <h2><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Prompt analysis</h2>
+  <div id="shot"></div><div id="chips"></div>
+  <details id="why"><summary>Why this result?</summary><ul id="rules"></ul></details>
+  <section class="group">
+    <h2><svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0zM12 14l5-6"/><circle cx="12" cy="14" r="1"/></svg>Speed</h2>
+    <dl>
+      <div><dt>Time to first token</dt><dd id="first">—</dd></div>
+      <div><dt>Total time</dt><dd id="duration">—</dd></div>
+      <div><dt>Tokens per second</dt><dd id="speed">—</dd></div>
+    </dl>
+  </section>
+  <section class="group">
+    <h2><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Token usage</h2>
+    <dl>
+      <div><dt>Input</dt><dd id="inputCount">—</dd></div>
+      <div><dt>Reasoning</dt><dd id="thinkingCount">—</dd></div>
+      <div><dt>Output</dt><dd id="outputCount">—</dd></div>
+      <div><dt>Total</dt><dd id="total">—</dd></div>
+      <div id="balance"><dt>Tokens left this minute</dt><dd id="left">—</dd></div>
+    </dl>
+    <small id="usageNote"></small>
+  </section>
+</aside>
+</main>
+<!-- WHAT THIS DOES: Keep the key out of both copyable code examples. -->
+<dialog id="code">
+  <div class="pair"><h2>View code</h2><button id="close" aria-label="Close">✕</button></div>
+  <small>Set GROQ_API_KEY in your shell. The Python example uses the OpenAI client.</small>
+  <div id="samples"></div>
+</dialog>
+<script>
+// WHAT THIS DOES: Find controls and create text elements without interpreting HTML.
+const byId = id => document.getElementById(id);
+function add(parent, tag, text = "", className = "") {
+  const item = document.createElement(tag);
+  item.className = className;
+  item.textContent = text;
+  parent.append(item);
+  return item;
+}
+
+// WHAT THIS DOES: Draw a copper waveform from a family of sine curves.
+for (let line = 0; line < 34; line++) {
+  const curve = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  let path = "";
+  for (let x = 0; x <= 500; x += 2) {
+    const envelope = Math.sin(Math.PI * x / 500) ** 2;
+    const y = 81 + envelope * (55 * Math.sin(x / 46 + line / 11) + 19 * Math.sin(x / 24 - line / 14));
+    path += (x ? "L" : "M") + x + " " + y.toFixed(2);
+  }
+  curve.setAttribute("d", path);
+  curve.setAttribute("opacity", 0.18 + line / 85);
+  byId("wave").append(curve);
+}
+const promptBox = byId("prompt");
+const model = byId("model");
+const key = byId("key");
+const temperature = byId("temp");
+const number = byId("number");
+temperature.oninput = () => number.value = temperature.value;
+number.oninput = () => {
+  if (number.value !== "") temperature.value = number.value;
+};
+number.onchange = () => number.value = temperature.value;
+byId("max").oninput = () => byId("budget").value = byId("max").value;
+
+// WHAT THIS DOES: Count only complete examples, keeping evidence for every rule.
+function analyze(text) {
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const rules = {};
+  function answered(value) {
+    return value && !/^(?:\?+|\.{3}|…|["']{2}|_+)$/.test(value.trim());
+  }
+  function pairs(start, end) {
+    const results = [];
+    let pending = "";
+    for (const line of lines) {
+      const question = line.match(start);
+      const answer = line.match(end);
+      if (question) pending = question[1].trim() ? line : "";
+      if (answer) {
+        if (pending && answered(answer[1])) results.push(pending + " / " + line);
+        pending = "";
+      }
+    }
+    return results;
+  }
+  rules["Input / Output"] = pairs(/^input\s*:\s*(.*)$/i, /^output\s*:\s*(.*)$/i);
+  rules["Q / A"] = pairs(/^q(?:uestion)?\s*:\s*(.*)$/i, /^a(?:nswer)?\s*:\s*(.*)$/i);
+
+  // WHAT THIS DOES: Learn repeated label pairs such as Review / Sentiment.
+  const groups = new Map();
+  const labels = lines.map(line => line.match(/^([\w -]{1,30}):\s*(.*)$/));
+  for (let i = 0; i < labels.length - 1; i++) {
+    const a = labels[i], b = labels[i + 1];
+    if (!a || !b || !a[2]) continue;
+    const name = a[1].toLowerCase(), next = b[1].toLowerCase();
+    if (name === next || /^(input|output|q|a|question|answer)$/.test(name)) continue;
+    if (groups.has(next + "/" + name)) continue;
+    const pair = name + "/" + next;
+    if (!groups.has(pair)) groups.set(pair, []);
+    if (answered(b[2])) groups.get(pair).push(lines[i] + " / " + lines[i+1]);
+  }
+  rules["Other repeated labels"] = [];
+  for (const [pair, examples] of groups) {
+    const repeated = labels.filter(label => label?.[1].toLowerCase() === pair.split("/")[0]).length > 1;
+    if (repeated && examples.length > rules["Other repeated labels"].length) {
+      rules["Other repeated labels"] = examples;
+    }
+  }
+  rules.Arrows = lines.filter(line => {
+    const match = line.match(/^(.+?)\s*(?:->|=>|→|⇒)\s*(.*)$/);
+    return match && answered(match[2]);
+  });
+  rules["Quoted pairs"] = lines.filter(line =>
+    /["“'‘][^"”'’]+["”'’]\s*(?:[:,=]|->|=>|→)?\s*["“'‘][^"”'’?]+["”'’]/.test(line));
+  const blocks = text.split(/^\s*(?:###|---)\s*$/m);
+  rules["Separated blocks"] = blocks.length < 2 ? [] : blocks.map(block => block.trim()).filter(block => {
+    const parts = block.split("\n").map(line => line.trim()).filter(Boolean);
+    const last = parts.at(-1);
+    return parts.length >= 2 && answered(last) && !/(?:[:?→]|->|=>)$/.test(last) &&
+      !/^(?:input|question|q)\s*:/i.test(last);
+  });
+  const count = Math.max(...Object.values(rules).map(matches => matches.length));
+
+  // WHAT THIS DOES: Identify common instructions without sending prompts to a service.
+  const patterns = {
+    "Chain-of-Thought": /step[ -]by[ -]step|chain[ -]of[ -]thought|show (?:your |the )?(?:work|reasoning|steps)|think through/i,
+    "Role prompting": /\b(?:you are|act as|pretend (?:to be|you are)|assume the role of)\s+[^.,\n]{1,45}/i,
+    "Negative constraint": /\b(?:do not|don't|don’t|never|avoid|without|must not|no)\s+[^.,\n]{1,45}/i,
+    "Format constraint": /\b(?:json|csv|xml|markdown|bullet points?|numbered list|table|one word|(?:return|reply|respond|output|answer|format) (?:only|as|in|with)\b[^\n.]{0,45})/i
+  };
+  for (const [name, pattern] of Object.entries(patterns)) {
+    const match = text.match(pattern);
+    rules[name] = match ? [match[0]] : [];
+  }
+  return {count, rules, chips:Object.keys(patterns)};
+}
+
+function showAnalysis() {
+  const {count, rules, chips} = analyze(promptBox.value);
+  byId("shot").textContent = count === 0 ? "ZERO-SHOT" : count === 1 ? "ONE-SHOT" : "FEW-SHOT (" + count + ")";
+  byId("chips").replaceChildren();
+  byId("rules").replaceChildren();
+  for (const [name, matches] of Object.entries(rules)) {
+    const hit = matches.length > 0;
+    if (chips.includes(name)) add(byId("chips"), "span", name, hit ? "chip active" : "chip");
+    const row = add(byId("rules"), "li", (hit ? "✓ " : "× ") + name, hit ? "yes" : "");
+    if (hit) add(row, "small", matches.join(" · "));
+  }
+}
+let timer;
+promptBox.oninput = () => {
+  clearTimeout(timer);
+  timer = setTimeout(showAnalysis, 300);
+};
+byId("example").onclick = () => {
+  promptBox.value = promptBox.defaultValue;
+  showAnalysis();
+  promptBox.focus();
+};
+showAnalysis();
+
+// WHAT THIS DOES: Describe model-specific options. Unknown models get no optional tools.
+const capabilities = {
+  "openai/gpt-oss-20b": {reasoning:"always", search:true},
+  "openai/gpt-oss-120b": {reasoning:"always", search:true},
+  "openai/gpt-oss-safeguard-20b": {reasoning:"always", search:true},
+  "qwen/qwen3.8-27b": {reasoning:"optional", search:false},
+  "meta-models/muse-spark-open": {reasoning:"always", search:false},
+  "minimaxai/minimax-m2.7": {reasoning:"always", search:false}
+};
+const features = () => capabilities[model.value] || {reasoning:"none", search:false};
+const web = byId("web");
+const reason = byId("reason");
+function gateControls() {
+  const feature = features();
+  web.checked = false;
+  web.disabled = !feature.search;
+  byId("webNote").textContent = feature.search ? "Searches can add tool fees and latency." : "This model has no verified browser search.";
+  reason.disabled = feature.reasoning !== "optional";
+  reason.checked = feature.reasoning === "always";
+  byId("reasonNote").textContent = {
+    none:"No verified reasoning control for this model.",
+    optional:"Thinking uses extra tokens and time.",
+    always:"Always on for this model. Thinking uses output tokens."
+  }[feature.reasoning];
+}
+model.onchange = gateControls;
+function listModels(ids, message) {
+  const selected = model.value || "qwen/qwen3.8-27b";
+  model.replaceChildren();
+  for (const id of ids.sort((a,b) => a.localeCompare(b))) add(model, "option", id);
+  if (ids.includes(selected)) model.value = selected;
+  byId("models").textContent = message;
+  gateControls();
+}
+const fallback = () => listModels(Object.keys(capabilities), "Fallback models · Enter a key to load the live list.");
+fallback();
+
+// WHAT THIS DOES: Send credentials only to Groq and turn HTTP errors into short explanations.
+const base = "https://api.groq.com/openai/v1";
+function explain(status, raw) {
+  if (status === 401) return "Key rejected. Check your Groq API key.";
+  if (status === 429) return "Rate limit reached. Wait a moment and try again.";
+  if (/context_length|context window|maximum context|too (long|large)|reduce.*length/i.test(raw) || status === 413)
+    return "Conversation too long. Shorten the prompt or reset the conversation.";
+  if (status === 404 || /decommissioned|model_not_found|model.*unavailable/i.test(raw))
+    return "Model no longer available. Select another model.";
+  if (status === 403) return "Your key does not have access to this resource.";
+  if (status === 400) return "Groq could not accept these settings. Check the message below.";
+  return "Groq could not complete this request. Please try again.";
+}
+function apiError(status, raw) {
+  const error = new Error(raw);
+  error.friendly = explain(status, raw);
+  return error;
+}
+async function callGroq(path, signal, body) {
+  const headers = {Authorization:"Bearer " + key.value.trim()};
+  const options = {headers, signal, redirect:"error"};
+  if (body) {
+    headers["Content-Type"] = "application/json";
+    options.method = "POST";
+    options.body = body;
+  }
+  const response = await fetch(base + path, options);
+  if (body) showLimit(response.headers);
+  if (!response.ok) {
+    const raw = await response.text();
+    let message = raw;
+    try { message = JSON.parse(raw).error.message; } catch {}
+    throw apiError(response.status, message || response.statusText);
+  }
+  return response;
+}
+function showError(parent, error) {
+  add(parent, "p", error.friendly || "Network failure. Check your connection and try again.", "gold");
+  const secret = key.value.trim();
+  const raw = secret ? error.message.replaceAll(secret, "[hidden]") : error.message;
+  add(parent, "small", raw.replace(/gsk_[\w-]+/g, "[hidden]"));
+}
+
+// WHAT THIS DOES: Store a key only when requested and cancel outdated model lookups.
+const storageName = "llm-playground-groq";
+const remember = byId("remember");
+function saveKey() {
+  try {
+    sessionStorage.removeItem(storageName);
+    if (remember.checked && key.value.trim()) sessionStorage.setItem(storageName, key.value.trim());
+  } catch {
+    remember.checked = false;
+    notify("Tab storage unavailable. The key stays in memory only.");
+  }
+}
+let lookup, lookupTimer;
+async function loadModels() {
+  lookup = new AbortController();
+  const signal = lookup.signal;
+  byId("models").textContent = "Loading models…";
+  try {
+    const response = await callGroq("/models", signal);
+    const data = await response.json();
+    const ids = data.data.filter(item => item.active !== false).map(item => item.id);
+    if (signal.aborted) return;
+    if (!ids.length) throw new Error("Empty model list");
+    listModels(ids, ids.length + " models loaded");
+    for (const option of model.options) {
+      option.disabled = /whisper|orpheus|tts|embed|speech|ocr|transcrib/i.test(option.value);
+    }
+    if (model.selectedOptions[0].disabled) model.value = [...model.options].find(item => !item.disabled)?.value || "";
+    gateControls();
+  } catch (error) {
+    if (signal.aborted) return;
+    fallback();
+    byId("models").textContent = "Fallback models";
+    showError(byId("models"), error);
+  }
+}
+key.oninput = () => {
+  saveKey();
+  lookup?.abort();
+  clearTimeout(lookupTimer);
+  notify("");
+  fallback();
+  if (key.value.trim()) lookupTimer = setTimeout(loadModels, 500);
+};
+remember.onchange = saveKey;
+byId("clear").onclick = () => {
+  key.value = "";
+  remember.checked = false;
+  key.oninput();
+  key.focus();
+};
+
+// WHAT THIS DOES: Build a fresh request so the code preview and actual request agree.
+let historyTurns = [];
+let lastBody;
+function buildRequest(stream = true) {
+  const messages = [...historyTurns];
+  if (promptBox.value.trim()) messages.push({role:"user", content:promptBox.value.trim()});
+  const body = {
+    model:model.value, messages,
+    temperature:Number(temperature.value),
+    max_completion_tokens:Number(byId("max").value),
+    stream
+  };
+  const stops = byId("stops").value.split(",").map(s => s.trim()).filter(Boolean);
+  if (stops.length) body.stop = stops;
+  if (features().search && web.checked) body.tools = [{type:"browser_search"}];
+  if (features().reasoning === "optional") {
+    body.reasoning_effort = reason.checked ? "medium" : "none";
+    if (reason.checked) body.reasoning_format = "parsed";
+  }
+  if (["openai/gpt-oss-20b","openai/gpt-oss-120b"].includes(model.value)) body.include_reasoning = true;
+  return body;
+}
+function notify(message) {
+  byId("notice").hidden = !message;
+  byId("notice").textContent = message;
+}
+
+// WHAT THIS DOES: Show only measured counts, excluding thinking from visible output when known.
+function showLimit(headers) {
+  const remaining = headers.get("x-ratelimit-remaining-tokens");
+  byId("left").textContent = remaining ?? "—";
+  byId("left").classList.toggle("gold", remaining !== null && Number(remaining) < 1000);
+  byId("left").title = remaining === null ? "Header unavailable to this browser" : "";
+}
+function clearMetrics() {
+  for (const id of ["inputCount","thinkingCount","outputCount","total","first","duration","speed","left"]) {
+    byId(id).textContent = "—";
+  }
+  byId("usageNote").textContent = "";
+}
+function showUsage(usage, seconds, thinking) {
+  if (!usage) return;
+  const generated = usage.completion_tokens;
+  const thoughts = usage.completion_tokens_details?.reasoning_tokens ?? usage.reasoning_tokens;
+  byId("inputCount").textContent = usage.prompt_tokens ?? "—";
+  byId("thinkingCount").textContent = thoughts ?? "—";
+  byId("outputCount").textContent = generated == null ? "—" : Math.max(0, generated - (thoughts ?? 0));
+  byId("total").textContent = usage.total_tokens ?? "—";
+  if (thinking && thoughts == null) byId("usageNote").textContent = "Groq did not split out thinking tokens. Output includes them.";
+  const elapsed = usage.completion_time || seconds;
+  if (elapsed > 0 && generated != null) byId("speed").textContent = (generated / elapsed).toFixed(1);
+}
+function finishLabel(state, budget) {
+  if (state.finish === "length") {
+    if (!state.answer.trim() && (state.thought || state.usage?.completion_tokens_details?.reasoning_tokens))
+      return "Entire budget spent thinking (" + budget + "). Increase max tokens.";
+    return "hit max tokens (" + budget + ")";
+  }
+  return state.finish === "stop" ? "end of sequence" : state.finish || "Stream ended";
+}
+
+// WHAT THIS DOES: Buffer partial SSE lines, including UTF-8 characters split across packets.
+async function readStream(response, receive) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      buffer += decoder.decode(value, {stream:!done});
+      const lines = buffer.split("\n");
+      buffer = done ? "" : lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim();
+        if (data === "[DONE]") return;
+        if (data) receive(JSON.parse(data));
+      }
+      if (done) break;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
+// WHAT THIS DOES: Collect unique public links from tool results, never executing returned code.
+function collectSources(value, sources) {
+  if (!value) return;
+  if (typeof value === "string") {
+    if (/^\s*[\[{]/.test(value)) {
+      try { collectSources(JSON.parse(value), sources); return; } catch {}
+    }
+    for (const url of value.match(/https?:\/\/[^\s<>"')\]]+/g) || []) collectLink(url, "", sources);
+  } else if (typeof value === "object") {
+    if (value.url || value.link) collectLink(value.url || value.link, value.title, sources);
+    for (const child of Object.values(value)) collectSources(child, sources);
+  }
+}
+function collectLink(raw, title, sources) {
+  try {
+    const url = new URL(raw);
+    if (!["http:","https:"].includes(url.protocol) || sources.has(url.href)) return;
+    sources.set(url.href, title || url.hostname);
+  } catch {}
+}
+function linkTo(parent, label, href) {
+  const link = add(parent, "a", label);
+  link.href = href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+
+// WHAT THIS DOES: Copy only visible answer or code text, with a manual fallback.
+function copyButton(parent, getText) {
+  const button = add(parent, "button", "Copy", "plain");
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(getText());
+      button.textContent = "Copied ✓";
+    } catch {
+      button.textContent = "Select text to copy";
+    }
+    setTimeout(() => button.textContent = "Copy", 1800);
+  };
+}
+function codeBlock(parent, label, content) {
+  const bar = add(parent, "div", "", "pair muted field");
+  add(bar, "span", label);
+  copyButton(bar, () => content);
+  add(parent, "pre", content);
+}
+
+// WHAT THIS DOES: Escape all markup through text nodes. Only our own elements become HTML.
+function inline(parent, text, sources) {
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[\d+\](?:\(https?:\/\/[^)\s]+\))?)/g);
+  for (const part of parts) {
+    const citation = part.match(/^\[(\d+)\]/);
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 1) add(parent,"code",part.slice(1,-1));
+    else if (/^\*\*[^*]+\*\*$/.test(part)) add(parent,"strong",part.slice(2,-2));
+    else if (citation && sources[Number(citation[1])-1]) linkTo(parent,citation[0],sources[Number(citation[1])-1]);
+    else parent.append(document.createTextNode(part));
+  }
+}
+function markdown(parent, text, sources) {
+  const fragment = document.createDocumentFragment();
+  let list, fence, code = [];
+  for (const line of text.split("\n")) {
+    if (line.trimStart().startsWith("```")) {
+      if (fence) {
+        codeBlock(fragment, fence, code.join("\n"));
+        fence = null;
+        code = [];
+      } else fence = line.trim().slice(3) || "Code";
+      list = null;
+      continue;
+    }
+    if (fence) { code.push(line); continue; }
+    const bullet = line.match(/^\s*([-*+]|\d+\.)\s+(.+)/);
+    const heading = line.match(/^(#{1,6})\s+(.+)/);
+    if (bullet) {
+      const tag = /\d/.test(bullet[1]) ? "ol" : "ul";
+      if (list?.localName !== tag) list = add(fragment,tag);
+      inline(add(list,"li"),bullet[2],sources);
+    } else {
+      list = null;
+      if (heading) inline(add(fragment,"h" + heading[1].length),heading[2],sources);
+      else if (line) inline(add(fragment,"p"),line,sources);
+    }
+  }
+  if (fence) codeBlock(fragment,fence,code.join("\n"));
+  parent.replaceChildren(fragment);
+}
+
+// WHAT THIS DOES: Give each turn its own status, reasoning, sources and final answer.
+function createReply(body, state) {
+  byId("intro").hidden = true;
+  const chat = byId("chat");
+  add(chat,"div",body.messages.at(-1).content,"user");
+  const reply = add(chat,"article","","reply");
+  const bar = add(reply,"div","","pair");
+  add(bar,"span",body.model + " · Temp " + body.temperature + " · Max " + body.max_completion_tokens,"meta");
+  copyButton(bar, () => state.answer);
+  const status = add(reply,"div",body.tools ? "Searching the web..." : "Waiting for Groq…","status");
+  const thinking = add(reply,"details");
+  thinking.hidden = true;
+  thinking.open = true;
+  const summary = add(thinking,"summary","Thinking...");
+  const thought = add(thinking,"div","","thinking");
+  const answer = add(reply,"div");
+  const sources = add(reply,"div");
+  return {reply,status,thinking,summary,thought,answer,sources};
+}
+function scrollDown() {
+  const thread = byId("thread");
+  thread.scrollTop = thread.scrollHeight;
+}
+function consume(chunk, state, ui) {
+  if (chunk.error) throw apiError(chunk.error.status,chunk.error.message);
+  const choice = chunk.choices?.[0];
+  const delta = choice?.delta || choice?.message || {};
+  state.usage = chunk.x_groq?.usage || chunk.usage || state.usage;
+  state.finish = choice?.finish_reason || state.finish;
+  const thread = byId("thread");
+  const following = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 90;
+  if (state.search) {
+    for (const part of [delta, choice, chunk, chunk.x_groq]) {
+      collectSources(part?.executed_tools, state.sources);
+      collectSources(part?.search_results, state.sources);
+      collectSources(part?.citations, state.sources);
+      collectSources(part?.annotations, state.sources);
+    }
+  }
+  const reasoning = delta.reasoning || delta.reasoning_content;
+  if ((reasoning || delta.content) && !state.first) {
+    state.first = performance.now();
+    byId("first").textContent = Math.round(state.first - state.start) + " ms";
+    ui.status.textContent = "";
+  }
+  if (reasoning) {
+    state.thought += reasoning;
+    ui.thinking.hidden = false;
+    ui.thought.append(document.createTextNode(reasoning));
+    ui.thought.scrollTop = ui.thought.scrollHeight;
+  }
+  if (delta.content) {
+    if (!state.answer) {
+      ui.thinking.open = false;
+      ui.summary.textContent = "Thinking";
+    }
+    state.answer += delta.content;
+    markdown(ui.answer,state.answer,[...state.sources.keys()]);
+  }
+  if (following) scrollDown();
+}
+
+// WHAT THIS DOES: Start one request at a time and preserve partial output after Stop.
+let controller;
+const send = byId("send");
+const submitLabel = send.innerHTML;
+function busy(active) {
+  for (const id of ["reset","key","clear","model","remember"]) byId(id).disabled = active;
+  send.classList.toggle("busy",active);
+  if (active) send.textContent = "■  Stop";
+  else send.innerHTML = submitLabel;
+  byId("hint").textContent = active ? "Esc to stop" : "⌘ / Ctrl + Enter";
+}
+async function submit() {
+  if (controller) { controller.abort(); return; }
+  if (!key.value.trim()) { notify("Enter a Groq API key to send this prompt."); key.focus(); return; }
+  if (!promptBox.value.trim()) { notify("Write a prompt first."); promptBox.focus(); return; }
+  if (!model.value) { notify("Select an available chat model."); return; }
+  const body = buildRequest();
+  if (body.stop?.length > 4) { notify("Use at most four stop sequences."); return; }
+  notify("");
+  lastBody = body;
+  const json = JSON.stringify(body,null,2);
+  byId("json").textContent = json;
+  byId("request").hidden = false;
+  clearMetrics();
+  controller = new AbortController();
+  busy(true);
+  const state = {answer:"", thought:"", sources:new Map(), search:!!body.tools, reasoning:reason.checked};
+  const ui = createReply(body,state);
+  promptBox.value = "";
+  scrollDown();
+  state.start = performance.now();
+  try {
+    const response = await callGroq("/chat/completions",controller.signal,json);
+    if (body.stream && response.headers.get("content-type")?.includes("text/event-stream")) {
+      await readStream(response, chunk => consume(chunk,state,ui));
+    } else {
+      consume(await response.json(),state,ui);
+    }
+    ui.status.textContent = finishLabel(state,body.max_completion_tokens);
+  } catch (error) {
+    if (controller.signal.aborted) ui.status.textContent = "Stopped";
+    else {
+      ui.status.textContent = "Request failed";
+      showError(ui.reply,error);
+    }
+  } finally {
+    const seconds = (performance.now() - state.start) / 1000;
+    byId("duration").textContent = seconds.toFixed(2) + " s";
+    showUsage(state.usage,seconds,state.reasoning || state.thought);
+    ui.summary.textContent = "Thinking";
+    ui.status.className = "badge";
+    if (state.search) {
+      collectSources(state.answer,state.sources);
+      let index = 1;
+      for (const [url,title] of state.sources) {
+        linkTo(ui.sources,"[" + index++ + "] " + title,url).className = "source";
+      }
+    }
+    if (state.answer) {
+      markdown(ui.answer,state.answer,[...state.sources.keys()]);
+      historyTurns = [...body.messages,{role:"assistant", content:state.answer}];
+    } else if (!promptBox.value) promptBox.value = body.messages.at(-1).content;
+    controller = null;
+    busy(false);
+    const thread = byId("thread");
+    if (thread.scrollHeight - thread.scrollTop - thread.clientHeight < 220) scrollDown();
+  }
+}
+send.onclick = submit;
+byId("reset").onclick = () => {
+  historyTurns = [];
+  lastBody = null;
+  byId("chat").replaceChildren();
+  byId("intro").hidden = false;
+  byId("json").textContent = "";
+  byId("request").hidden = true;
+  byId("request").open = false;
+  byId("samples").replaceChildren();
+  clearMetrics();
+  notify("");
+  byId("example").click();
+};
+
+// WHAT THIS DOES: Quote JSON safely for a shell and pass Groq extensions via extra_body.
+function snippets(body) {
+  const shell = JSON.stringify(body,null,2).replaceAll("'", "'\"'\"'");
+  const curl = [
+    "curl -N " + base + "/chat/completions",
+    '  -H "Authorization: Bearer $GROQ_API_KEY"',
+    '  -H "Content-Type: application/json"',
+    "  --data-raw '" + shell + "'"
+  ].join(" \\\n");
+  const python = [
+    "import json, os",
+    "from openai import OpenAI",
+    "",
+    'client = OpenAI(api_key=os.environ["GROQ_API_KEY"], base_url="' + base + '")',
+    "body = json.loads(" + JSON.stringify(JSON.stringify(body)) + ")",
+    'extra = {k: body.pop(k) for k in ("include_reasoning", "reasoning_format") if k in body}',
+    "stream = client.chat.completions.create(**body, extra_body=extra)",
+    "for chunk in stream:",
+    "    if chunk.choices:",
+    "        delta = chunk.choices[0].delta",
+    '        print(getattr(delta, "reasoning", None) or delta.content or "", end="", flush=True)'
+  ].join("\n");
+  return {curl,python};
+}
+byId("view").onclick = () => {
+  const body = !promptBox.value.trim() && lastBody ? lastBody : buildRequest();
+  const {curl,python} = snippets(body);
+  const samples = byId("samples");
+  samples.replaceChildren();
+  codeBlock(samples,"curl",curl);
+  codeBlock(samples,"Python · OpenAI client",python);
+  byId("code").showModal();
+};
+byId("close").onclick = () => byId("code").close();
+document.addEventListener("keydown", event => {
+  if (byId("code").open || event.repeat || event.isComposing) return;
+  if (event.key === "Escape" && controller) controller.abort();
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !controller) {
+    event.preventDefault();
+    submit();
+  }
+});
+
+// WHAT THIS DOES: Restore only an explicitly remembered key in this tab.
+try {
+  key.value = sessionStorage.getItem(storageName) || "";
+  remember.checked = Boolean(key.value);
+  if (key.value) loadModels();
+} catch { remember.disabled = true; }
+</script>
+</body>
+</html>
